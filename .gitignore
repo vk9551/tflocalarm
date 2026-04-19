@@ -1,0 +1,29 @@
+# Binary
+tflocalarm
+
+# Go
+*.test
+*.out
+
+# Terraform
+**/.terraform/
+**/.terraform.lock.hcl
+**/terraform.tfstate
+**/terraform.tfstate.backup
+**/terraform.tfstate.d/
+**/.terraformrc
+**/crash.log
+
+# Topology visualizer — auto-generated, never commit
+ui/topology-visualizer/src/data/topology.js
+ui/topology-visualizer/node_modules/
+ui/topology-visualizer/dist/
+
+# macOS
+.DS_Store
+
+# Editor
+.idea/
+.vscode/
+*.swp
+*.swo

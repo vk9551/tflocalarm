@@ -1,5 +1,5 @@
 .PHONY: build run test docker-up docker-down smoke-test \
-        tf-apply \
+        tf-apply tf-destroy \
         tf-01 tf-02 tf-03 tf-04 tf-05 tf-06 \
         tf-destroy-01 tf-destroy-02 tf-destroy-03 tf-destroy-04 tf-destroy-05 tf-destroy-06 \
         visualize open-ui
@@ -66,6 +66,13 @@ open-ui:
 tf-apply:
 	@echo "$(CYAN)Applying Terraform for ENV=$(ENV)...$(RESET)"
 	ARM_ENDPOINT=$(ARM_EP) terraform -chdir=$(TF_DIR) apply $(TF_ARGS)
+	@echo "$(CYAN)Regenerating topology...$(RESET)"
+	@node scripts/generate-topology.js $(ENV)
+	@echo "$(GREEN)✓ topology.js updated — refresh http://localhost:5173 if the UI is open$(RESET)"
+
+tf-destroy:
+	@echo "$(CYAN)Destroying Terraform for ENV=$(ENV)...$(RESET)"
+	ARM_ENDPOINT=$(ARM_EP) terraform -chdir=$(TF_DIR) destroy $(TF_ARGS)
 	@echo "$(CYAN)Regenerating topology...$(RESET)"
 	@node scripts/generate-topology.js $(ENV)
 	@echo "$(GREEN)✓ topology.js updated — refresh http://localhost:5173 if the UI is open$(RESET)"
