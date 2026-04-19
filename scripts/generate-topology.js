@@ -1,0 +1,195 @@
+#!/usr/bin/env node
+'use strict';
+
+const { execSync } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+
+// ── STEP 1 — ENV argument ────────────────────────────────────────────────────
+
+const ENV = process.argv[2] || 'local';
+const TF_DIR = path.join(__dirname, '..', 'terraform', 'environments', ENV);
+
+// ── STEP 2 — Run terraform output ────────────────────────────────────────────
+
+let output;
+try {
+  const raw = execSync(`terraform -chdir=${TF_DIR} output -json topology`, {
+    encoding: 'utf8',
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  output = JSON.parse(raw);
+} catch (err) {
+  console.error(
+    `ERROR: Could not read terraform output.\n` +
+    `Have you run 'make tf-apply ENV=${ENV}' first?\n` +
+    `Original error: ${err.message}`
+  );
+  process.exit(1);
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+function slugify(name) {
+  return name.replace(/[^a-zA-Z0-9]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+}
+
+// ── STEP 3 — Transform ────────────────────────────────────────────────────────
+
+// Build name→id lookup for logic apps and function apps
+const nameToId = {};
+for (const la of Object.values(output.logic_apps)) {
+  nameToId[la.name] = slugify(la.name);
+}
+for (const fa of Object.values(output.function_apps)) {
+  nameToId[fa.name] = slugify(fa.name);
+}
+
+const kvId = 'kv-' + slugify(output.key_vault.name);
+
+function resolveId(ref) {
+  if (nameToId[ref]) return nameToId[ref];
+  if (ref === 'key-vault') return kvId;
+  return ref; // aws-a, aws-b, aws-c pass through
+}
+
+// SUBSCRIPTIONS
+const subscriptions = [
+  {
+    id:       'azure-sub',
+    label:    'Azure Subscription',
+    sublabel: `${output.project}-${output.environment}`,
+    contains: [
+      ...Object.values(output.logic_apps).map(la => slugify(la.name)),
+      ...Object.values(output.function_apps).map(fa => slugify(fa.name)),
+      kvId,
+    ],
+  },
+  {
+    id:       'aws-cloud',
+    label:    'AWS (External)',
+    sublabel: '3 accounts — outside Azure',
+    contains: Object.values(output.aws_accounts).map(a => a.id),
+  },
+];
+
+// RESOURCES — logic apps
+const laResources = Object.values(output.logic_apps).map(la => ({
+  id:        slugify(la.name),
+  label:     la.name,
+  sublabel:  `${la.type} — ${la.plan}`,
+  type:      'logic-app',
+  group:     la.group,
+  adminOwned: false,
+  plan:      la.plan,
+  region:    output.region,
+  itemLabel: 'Workflows',
+  items:     la.workflows,
+  meta:      { environment: output.environment },
+}));
+
+// RESOURCES — function apps
+const faResources = Object.values(output.function_apps).map(fa => ({
+  id:        slugify(fa.name),
+  label:     fa.name,
+  sublabel:  `${fa.type}${fa.shared ? ' — shared' : ' — app-specific'} — ${fa.plan}`,
+  type:      'function-app',
+  group:     fa.group,
+  adminOwned: false,
+  plan:      fa.plan,
+  region:    output.region,
+  itemLabel: 'Functions',
+  items:     fa.functions,
+  meta:      { environment: output.environment, shared: fa.shared },
+}));
+
+// RESOURCES — key vault
+const kvResource = {
+  id:        kvId,
+  label:     output.key_vault.name,
+  sublabel:  'Key Vault — admin-owned',
+  type:      'key-vault',
+  group:     output.key_vault.resource_group,
+  adminOwned: true,
+  plan:      output.key_vault.plan,
+  region:    output.region,
+  itemLabel: 'Secrets',
+  items:     output.key_vault.secrets,
+  meta:      { note: 'Pre-created by admin team. Terraform reads but never writes secrets.' },
+};
+
+// RESOURCES — AWS accounts
+const awsResources = Object.values(output.aws_accounts).map(account => ({
+  id:        account.id,
+  label:     account.label,
+  sublabel:  account.sublabel,
+  type:      'aws-account',
+  group:     'aws',
+  adminOwned: false,
+  plan:      account.region,
+  region:    account.region,
+  itemLabel: 'Queues & Buckets',
+  items:     [
+    ...account.resources.sqs.map(q => `${q} (SQS)`),
+    ...account.resources.s3.map(b => `${b} (S3)`),
+  ],
+  meta: {
+    sqs_count: account.resources.sqs.length,
+    s3_count:  account.resources.s3.length,
+    note: account.resources.s3.length > 0
+      ? 'Uses separate key pairs for SQS and S3'
+      : 'Single SQS key pair',
+  },
+}));
+
+const resources = [...laResources, ...faResources, kvResource, ...awsResources];
+
+// CONNECTIONS
+const connections = output.connections.map((c, i) => ({
+  id:           `c${i}`,
+  from:         resolveId(c.from),
+  to:           resolveId(c.to),
+  type:         c.type,
+  label:        c.label,
+  bidirectional: c.bidirectional,
+}));
+
+// ── STEP 4 — Write output file ────────────────────────────────────────────────
+
+const outDir = path.join(__dirname, '..', 'ui', 'topology-visualizer', 'src', 'data');
+const outFile = path.join(outDir, 'topology.js');
+
+fs.mkdirSync(outDir, { recursive: true });
+
+const timestamp = new Date().toISOString();
+const content = `\
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// AUTO-GENERATED FILE — DO NOT EDIT MANUALLY
+// Generated by: scripts/generate-topology.js
+// Source:       terraform output -json topology (ENV=${ENV})
+// Generated at: ${timestamp}
+//
+// To regenerate: make visualize ENV=${ENV}
+// To add a new resource: update terraform/environments/${ENV}/outputs.tf
+//   then run: make tf-apply ENV=${ENV} && make visualize ENV=${ENV}
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+export const subscriptions = ${JSON.stringify(subscriptions, null, 2)};
+
+export const resources = ${JSON.stringify(resources, null, 2)};
+
+export const connections = ${JSON.stringify(connections, null, 2)};
+`;
+
+fs.writeFileSync(outFile, content, 'utf8');
+
+// ── STEP 5 — Summary ─────────────────────────────────────────────────────────
+
+console.log(`✓ topology.js generated`);
+console.log(`  ENV:            ${ENV}`);
+console.log(`  Logic Apps:     ${Object.keys(output.logic_apps).length}`);
+console.log(`  Function Apps:  ${Object.keys(output.function_apps).length}`);
+console.log(`  Key Vault:      1`);
+console.log(`  AWS Accounts:   ${Object.keys(output.aws_accounts).length}`);
+console.log(`  Connections:    ${connections.length}`);
+console.log(`  Written to: ui/topology-visualizer/src/data/topology.js`);

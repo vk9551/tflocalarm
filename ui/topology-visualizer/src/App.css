@@ -1,0 +1,100 @@
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body { font-family: system-ui, -apple-system, sans-serif; background: #F1F5F9; color: #1E293B; }
+
+#root { width: 100%; max-width: 100%; text-align: left; border: none; }
+
+/* ── header ── */
+.header {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+  padding: 16px 24px; background: #fff; border-bottom: 1px solid #E2E8F0;
+  position: sticky; top: 0; z-index: 10;
+}
+.header h1 { font-size: 18px; font-weight: 700; color: #0F172A; }
+.header p  { font-size: 13px; color: #64748B; margin-top: 2px; }
+
+.legend { display: flex; gap: 16px; flex-wrap: wrap; }
+.legend__item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #475569; }
+.legend__dot  { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+/* ── layout ── */
+.main { display: flex; min-height: calc(100vh - 57px); }
+.main--split .canvas { flex: 1; min-width: 0; }
+
+/* ── canvas ── */
+.canvas { position: relative; padding: 32px 24px; display: flex; flex-direction: column; flex: 1; }
+
+.svg-lines { position: absolute; top: 0; left: 0; pointer-events: none; overflow: visible; }
+
+/* ── layers ── */
+.layer { padding: 24px 0; }
+.layer + .layer { border-top: 1px dashed #CBD5E1; }
+.layer__label {
+  font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em;
+  color: #94A3B8; margin-bottom: 16px;
+}
+.layer__row { display: flex; flex-wrap: wrap; gap: 16px; }
+
+/* ── cards ── */
+.card {
+  width: 180px; padding: 14px 16px; border-radius: 10px; cursor: pointer;
+  background: var(--bg); border: 1.5px solid var(--bd);
+  transition: transform 0.15s, box-shadow 0.15s, opacity 0.15s;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.07);
+}
+.card:hover  { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.12); }
+.card--on    { border-color: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 20%, transparent); }
+.card--dim   { opacity: 0.2; }
+
+.card__badge {
+  display: inline-block; font-size: 10px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: 0.06em; color: var(--c); background: color-mix(in srgb, var(--c) 12%, white);
+  padding: 2px 7px; border-radius: 4px; margin-bottom: 8px;
+}
+.card__name  { font-size: 14px; font-weight: 600; color: #0F172A; margin-bottom: 4px; line-height: 1.3; }
+.card__plan  { font-size: 11px; color: #64748B; margin-bottom: 6px; }
+.card__count { font-size: 11px; color: #94A3B8; }
+.card__count b { color: #475569; }
+
+/* ── detail panel ── */
+.detail {
+  width: 340px; flex-shrink: 0; background: #fff; border-left: 1px solid #E2E8F0;
+  padding: 24px; overflow-y: auto; position: relative;
+}
+.detail__close {
+  position: absolute; top: 16px; right: 16px; background: none; border: none;
+  font-size: 16px; color: #94A3B8; cursor: pointer; padding: 4px 8px; border-radius: 4px;
+}
+.detail__close:hover { background: #F1F5F9; color: #475569; }
+.detail__top { border-top: 3px solid; padding-top: 12px; margin-bottom: 20px; }
+.detail__badge {
+  display: inline-block; font-size: 10px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.07em; color: #fff; padding: 3px 8px; border-radius: 4px; margin-bottom: 8px;
+}
+.detail__top h2   { font-size: 18px; font-weight: 700; color: #0F172A; margin-bottom: 6px; }
+.detail__top code {
+  font-size: 11px; color: #64748B; background: #F8FAFC; padding: 3px 7px;
+  border-radius: 4px; display: block; margin-bottom: 6px; word-break: break-all;
+}
+.detail__top p { font-size: 12px; color: #94A3B8; }
+.detail__section { margin-bottom: 20px; }
+.detail__section h3 { font-size: 13px; font-weight: 600; color: #475569; margin-bottom: 10px; }
+.detail__section h3 em { font-style: normal; font-weight: 400; color: #94A3B8; }
+.detail__section ul { list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.detail__section li { font-size: 12px; color: #475569; padding: 5px 10px; background: #F8FAFC; border-radius: 5px; }
+
+/* ── connections in detail ── */
+.conn {
+  display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px;
+  border-radius: 6px; margin-bottom: 6px; cursor: pointer;
+  background: #F8FAFC; border: 1px solid #E2E8F0; transition: background 0.1s;
+}
+.conn:hover { background: #F1F5F9; }
+.conn__badge {
+  flex-shrink: 0; font-size: 10px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.05em; color: #fff; padding: 2px 6px; border-radius: 3px;
+}
+.conn__arrow { flex-shrink: 0; font-size: 14px; color: #94A3B8; padding-top: 1px; }
+.conn__right { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.conn__peer  { font-size: 12px; font-weight: 600; color: #1E293B; }
+.conn__desc  { font-size: 11px; color: #94A3B8; }

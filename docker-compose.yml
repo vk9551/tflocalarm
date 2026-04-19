@@ -1,0 +1,14 @@
+version: "3.9"
+services:
+  tflocalarm:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      TFLOCALARM_TENANT_ID:       "00000000-0000-0000-0000-000000000001"
+      TFLOCALARM_SUBSCRIPTION_ID: "00000000-0000-0000-0000-000000000002"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/subscriptions"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
