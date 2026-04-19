@@ -1,5 +1,7 @@
 # tflocalarm
 
+**[Full documentation →](https://vk9551.github.io/tflocalarm)**
+
 A fully local Azure ARM API emulator that lets `terraform plan` and `terraform apply` run without any real Azure subscription. The `azurerm` Terraform provider talks to this server — it never knows it is talking to a mock.
 
 ---

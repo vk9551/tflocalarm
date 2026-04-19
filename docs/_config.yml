@@ -1,0 +1,11 @@
+title: tflocalarm
+description: Local Azure ARM API emulator for Terraform — no subscription required
+theme: just-the-docs
+
+url: https://vk9551.github.io/tflocalarm
+
+aux_links:
+  "GitHub":
+    - "https://github.com/vk9551/tflocalarm"
+
+nav_sort: order
